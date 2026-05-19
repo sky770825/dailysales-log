@@ -166,6 +166,29 @@ body{font-family:'Noto Sans TC',-apple-system,BlinkMacSystemFont,sans-serif;back
   .add-btn{width:100%}
   .pie-chart-container{flex-direction:column;align-items:center}
 }
+
+/* Quick Item Buttons */
+.quick-btns{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.quick-btn{padding:6px 14px;border-radius:20px;border:1.5px solid var(--border);cursor:pointer;font-size:0.8rem;font-weight:500;font-family:inherit;background:var(--card);white-space:nowrap;transition:all 0.15s}
+.quick-btn:hover{background:var(--amber-light);border-color:var(--amber);transform:translateY(-1px)}
+.quick-btn:active{transform:translateY(0)}
+.quick-btn.income-q{color:var(--green);border-color:#A7F3D0}
+.quick-btn.income-q:hover{background:var(--green-bg);border-color:var(--green)}
+.quick-btn.expense-q{color:var(--red);border-color:#FECACA}
+.quick-btn.expense-q:hover{background:var(--red-bg);border-color:var(--red)}
+
+/* Stall Switcher */
+.stall-switcher{display:flex;align-items:center;gap:8px;justify-content:center;margin:8px 0}
+.stall-switcher select{padding:8px 12px;border:2px solid var(--amber);border-radius:8px;font-size:0.9rem;font-family:inherit;font-weight:600;background:var(--card);color:var(--amber-dark);cursor:pointer;min-width:160px}
+.stall-switcher select:focus{outline:none;box-shadow:0 0 0 3px rgba(217,119,6,0.2)}
+.stall-switcher .stall-btn{padding:8px 12px;background:var(--amber);color:white;border:none;border-radius:8px;cursor:pointer;font-size:0.8rem;font-family:inherit;font-weight:600;white-space:nowrap}
+.stall-switcher .stall-btn:hover{background:var(--amber-dark)}
+.stall-switcher .stall-btn.ghost{background:transparent;color:var(--amber);border:1.5px solid var(--amber)}
+.stall-switcher .stall-btn.ghost:hover{background:var(--amber-light)}
+
+/* Combined Report */
+.combined-section{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin:16px 0}
+.combined-section h3{font-size:1rem;margin-bottom:8px;color:var(--text)}
 </style>
 </head>
 <body>
@@ -253,19 +276,24 @@ body{font-family:'Noto Sans TC',-apple-system,BlinkMacSystemFont,sans-serif;back
           <button class="type-btn income active" id="typeIncome" onclick="setType('income')">💰 收入</button>
           <button class="type-btn expense" id="typeExpense" onclick="setType('expense')">💸 支出</button>
         </div>
-        <select id="recordCategory" style="display:none;">
+      </div>
+      <!-- Quick Item Buttons -->
+      <div id="quickBtns" class="quick-btns" style="margin-bottom:8px"></div>
+      <div class="form-row">
+        <input type="number" id="recordAmount" placeholder="金額" min="1" step="1">
+        <input type="text" id="recordNote" placeholder="備註（例：foodpanda/現金）" style="flex:2;min-width:120px;">
+        <button class="add-btn" onclick="addRecord()">＋ 記帳</button>
+      </div>
+      <div class="form-row" style="margin-top:8px">
+        <select id="recordCategory" style="display:none;flex:1;min-width:120px">
           <option value="">選擇分類</option>
           <option value="food">🍖 食物原料</option>
           <option value="staff">👥 人事費用</option>
           <option value="utility">⚡ 水電瓦斯</option>
           <option value="equipment">🔧 設備器材</option>
+          <option value="rent">🏠 租金</option>
           <option value="other">📦 其他支出</option>
         </select>
-      </div>
-      <div class="form-row">
-        <input type="number" id="recordAmount" placeholder="金額" min="1" step="1">
-        <input type="text" id="recordNote" placeholder="備註（例：foodpanda/現金）" style="flex:2;min-width:120px;">
-        <button class="add-btn" onclick="addRecord()">＋ 記帳</button>
       </div>
     </div>
 
@@ -274,9 +302,11 @@ body{font-family:'Noto Sans TC',-apple-system,BlinkMacSystemFont,sans-serif;back
     <div id="recordList"></div>
 
     <!-- Toolbar -->
-    <div class="toolbar">
-      <button class="toolbar-btn" onclick="exportMonthCSV()">📥 匯出本月CSV</button>
-      <button class="toolbar-btn danger" onclick="logout()">🔒 鎖定</button>
+    <div class="toolbar" style="flex-wrap:wrap;gap:6px">
+      <select id="stallSelect" onchange="switchStall(this.value)" style="padding:8px 10px;border-radius:8px;border:1.5px solid var(--border);font-family:inherit;font-size:0.85rem;font-weight:600;background:var(--card)"></select>
+      <button class="toolbar-btn" onclick="addStall()" style="font-size:0.8rem;padding:8px 12px">➕攤位</button>
+      <button class="toolbar-btn" onclick="exportMonthCSV()">📥 匯出</button>
+      <button class="toolbar-btn danger" onclick="logout()">🔒</button>
     </div>
   </div>
 </div>
@@ -319,6 +349,78 @@ let editingId=null;
 let deletingId=null;
 let unlocked=false;
 
+// Multi-stall
+const STALLS_KEY='saleslog_stalls';
+const CURRENT_STALL_KEY='saleslog_current_stall';
+let stalls=[];
+let currentStallId=null;
+let currentStallName='預設攤位';
+
+function getStallKey(){
+  return currentStallId?`saleslog_data_${currentStallId}`:STORAGE_KEY;
+}
+function loadStalls(){
+  const raw=localStorage.getItem(STALLS_KEY);
+  stalls=raw?JSON.parse(raw):[];
+  currentStallId=localStorage.getItem(CURRENT_STALL_KEY);
+  if(stalls.length===0){
+    stalls=[{id:'default',name:'預設攤位'}];
+    localStorage.setItem(STALLS_KEY,JSON.stringify(stalls));
+  }
+  if(!currentStallId||!stalls.find(s=>s.id===currentStallId)){
+    currentStallId=stalls[0].id;
+    localStorage.setItem(CURRENT_STALL_KEY,currentStallId);
+  }
+  currentStallName=stalls.find(s=>s.id===currentStallId)?.name||'預設攤位';
+}
+function saveStalls(){
+  localStorage.setItem(STALLS_KEY,JSON.stringify(stalls));
+  localStorage.setItem(CURRENT_STALL_KEY,currentStallId);
+}
+function switchStall(id){
+  currentStallId=id;
+  currentStallName=stalls.find(s=>s.id===id)?.name||'預設攤位';
+  localStorage.setItem(CURRENT_STALL_KEY,id);
+  load();
+  renderAll();
+  showToast(`已切換至：${currentStallName}`);
+}
+function addStall(){
+  const name=prompt('請輸入攤位名稱：');
+  if(!name||!name.trim())return;
+  const id=genUUID();
+  stalls.push({id,name:name.trim()});
+  saveStalls();
+  updateStallSwitcher();
+  switchStall(id);
+}
+function deleteStall(id){
+  if(stalls.length<=1){showToast('至少要留一個攤位');return;}
+  if(!confirm(`確定刪除「${stalls.find(s=>s.id===id)?.name}」？所有資料將永久刪除！'))return;
+  stalls=stalls.filter(s=>s.id!==id);
+  if(currentStallId===id)switchStall(stalls[0].id);
+  saveStalls();
+  updateStallSwitcher();
+  showToast('已刪除');
+}
+function updateStallSwitcher(){
+  const sel=document.getElementById('stallSelect');
+  if(!sel)return;
+  sel.innerHTML=stalls.map(s=>`<option value="${s.id}" ${s.id===currentStallId?'selected':''}>${s.name}</option>`).join('');
+}
+function renderQuickBtns(){
+  const container=document.getElementById('quickBtns');
+  if(!container)return;
+  const incomeItems=['foodpanda','ubereats','現場現金','LINE PAY','蝦皮','其他'];
+  const expenseItems=['食材原料','人事費用','水電費','設備','租金','其他'];
+  const items=currentType==='income'?incomeItems:expenseItems;
+  const colors=['#D1FAE5','#DBEAFE','#FEF3C7','#FCE7F3','#E0E7FF','#F3F4F6'];
+  container.innerHTML=items.map((item,i)=>`
+    <button onclick="fillNote('${item}')" style="padding:6px 12px;border-radius:20px;border:1.5px solid ${colors[i]}40;background:${colors[i]}30;font-size:0.78rem;font-weight:600;cursor:pointer;font-family:inherit">${item}</button>
+  `).join('');
+}
+function fillNote(text){document.getElementById('recordNote').value=text;}
+
 // Categories config
 const CATEGORIES={
   food:{label:'🍖 食物原料',color:'#F97316'},
@@ -333,9 +435,9 @@ function genUUID(){return'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,
 function todayStr(){return new Date().toISOString().slice(0,10);}
 function nowISO(){return new Date().toISOString();}
 function fmt(n){return Number(n).toLocaleString('zh-TW');}
-function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify({records,settings}));}
+function save(){localStorage.setItem(getStallKey(),JSON.stringify({records,settings}));}
 function load(){
-  const raw=localStorage.getItem(STORAGE_KEY);
+  const raw=localStorage.getItem(getStallKey());
   if(raw){
     const d=JSON.parse(raw);
     records=d.records||[];
@@ -378,6 +480,7 @@ function setType(t){
     catEl.style.display='none';
     catEl.value='';
   }
+  renderQuickBtns();
 }
 
 function switchPeriod(p){
@@ -874,7 +977,9 @@ function logout(){
 
 // --- Init ---
 function init(){
+  loadStalls();
   load();
+  updateStallSwitcher();
   document.getElementById('recordDate').value=todayStr();
   setType('income');
   if(!settings.admin_password){
