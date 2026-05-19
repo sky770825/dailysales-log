@@ -357,7 +357,7 @@ let currentStallId=null;
 let currentStallName='預設攤位';
 
 function getStallKey(){
-  return currentStallId?`saleslog_data_${currentStallId}`:STORAGE_KEY;
+  return currentStallId?('saleslog_data_'+currentStallId):STORAGE_KEY;
 }
 function loadStalls(){
   const raw=localStorage.getItem(STALLS_KEY);
@@ -396,7 +396,7 @@ function addStall(){
 }
 function deleteStall(id){
   if(stalls.length<=1){showToast('至少要留一個攤位');return;}
-  if(!confirm(`確定刪除「${stalls.find(s=>s.id===id)?.name}」？所有資料將永久刪除！'))return;
+  if(!confirm(`確定刪除「${stalls.find(s=>s.id===id)?.name}」？所有資料將永久刪除！`))return;
   stalls=stalls.filter(s=>s.id!==id);
   if(currentStallId===id)switchStall(stalls[0].id);
   saveStalls();
@@ -406,7 +406,7 @@ function deleteStall(id){
 function updateStallSwitcher(){
   const sel=document.getElementById('stallSelect');
   if(!sel)return;
-  sel.innerHTML=stalls.map(s=>`<option value="${s.id}" ${s.id===currentStallId?'selected':''}>${s.name}</option>`).join('');
+  sel.innerHTML=stalls.map(s=>'<option value="'+s.id+'"'+(s.id===currentStallId?' selected':'')+'>'+s.name+'</option>').join('');
 }
 function renderQuickBtns(){
   const container=document.getElementById('quickBtns');
@@ -716,7 +716,7 @@ function renderBarChart(){
     const incHeight=Math.max((income/maxVal)*150,income>0?4:0);
     const expHeight=Math.max((expense/maxVal)*150,expense>0?4:0);
     const tooltip=`收入:$${fmt(income)}  支出:$${fmt(expense)}`;
-    return`<div class="bar-col" title="${tooltip}"><div style="display:flex;flex-direction:column;align-items:center;width:100%;">${income>0?`<div class="income-bar" style="height:${incHeight}px;"></div>`:''}${expense>0?`<div class="expense-bar" style="height:${expHeight}px;"></div>`:''}</div><span class="bar-label">${labels[i]}</span></div>`;
+    return'<div class="bar-col" title="'+tooltip+'"><div style="display:flex;flex-direction:column;align-items:center;width:100%;">'+(income>0?'<div class="income-bar" style="height:'+incHeight+'px;"></div>':'')+(expense>0?'<div class="expense-bar" style="height:'+expHeight+'px;"></div>':'')+'</div><span class="bar-label">'+labels[i]+'</span></div>';
   }).join('');
   
   // Target line
@@ -791,7 +791,7 @@ function renderList(){
   }
   
   document.getElementById('recordList').innerHTML=filtered.map(r=>{
-    const cat=r.category&&r.type==='expense'?`<span class="category-tag">${catLabel(r.category)}</span>`:'';
+    const cat=r.category&&r.type==='expense'?'<span class="category-tag">'+catLabel(r.category)+'</span>':'';
     return`<div class="record-card">
       <div class="info">
         <div class="date-label">${r.date}${cat}</div>
