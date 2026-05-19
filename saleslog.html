@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SalesLog 每日業績 — 今天收了多少，一眼就知</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/bcryptjs@2.4.3/dist/bcrypt.min.js"></script>
+<style>
+:root{--amber:#D97706;--amber-light:#FDE68A;--amber-dark:#92400E;--green:#059669;--green-bg:#D1FAE5;--red:#DC2626;--red-bg:#FEE2E2;--bg:#FFFBEB;--card:#FFFFFF;--text:#1F2937;--text-secondary:#6B7280;--border:#E5E7EB;--shadow:0 1px 3px rgba(0,0,0,0.1),0 1px 2px rgba(0,0,0,0.06);--radius:12px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans TC',-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6}
+.container{max-width:640px;margin:0 auto;padding:16px}
+.header{text-align:center;padding:24px 0 16px}
+.header h1{font-size:1.75rem;font-weight:900;color:var(--amber-dark);letter-spacing:1px}
+.header .tagline{font-size:0.9rem;color:var(--text-secondary);margin-top:4px}
+.lock-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:60vh;gap:16px}
+.lock-icon{font-size:48px;margin-bottom:8px}
+.lock-screen input[type="password"]{width:100%;max-width:280px;padding:12px 16px;border:2px solid var(--amber);border-radius:var(--radius);font-size:1.1rem;font-family:inherit;text-align:center;background:var(--card)}
+.lock-screen button{padding:12px 32px;background:var(--amber);color:white;border:none;border-radius:var(--radius);font-size:1rem;font-weight:700;font-family:inherit;cursor:pointer}
+.lock-screen button:hover{background:var(--amber-dark)}
+.lock-screen .error{color:var(--red);font-size:0.875rem;min-height:20px}
+.setup-screen{text-align:center;padding:40px 0}
+.setup-screen h2{margin-bottom:16px;color:var(--amber-dark)}
+.setup-screen input{width:100%;max-width:280px;padding:12px 16px;border:2px solid var(--amber);border-radius:var(--radius);font-size:1.1rem;font-family:inherit;text-align:center;margin-bottom:12px;background:var(--card)}
+.setup-screen button{padding:12px 32px;background:var(--amber);color:white;border:none;border-radius:var(--radius);font-size:1rem;font-weight:700;font-family:inherit;cursor:pointer}
+.stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:16px 0}
+.stat-card{background:var(--card);border-radius:var(--radius);padding:14px 10px;text-align:center;box-shadow:var(--shadow)}
+.stat-card .label{font-size:0.7rem;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px}
+.stat-card .value{font-size:1.6rem;font-weight:900;margin-top:2px}
+.stat-card.income .value{color:var(--green)}
+.stat-card.expense .value{color:var(--red)}
+.stat-card.net .value{color:var(--amber-dark)}
+.period-tabs{display:flex;gap:4px;margin:8px 0;background:#E5E7EB;border-radius:8px;padding:3px}
+.period-tab{flex:1;padding:8px;text-align:center;border-radius:6px;cursor:pointer;font-size:0.85rem;font-weight:500;border:none;background:transparent;font-family:inherit}
+.period-tab.active{background:var(--amber);color:white;font-weight:700}
+.add-form{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin:16px 0}
+.add-form .form-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.add-form input[type="number"]{flex:2;min-width:100px;padding:12px;border:2px solid var(--border);border-radius:8px;font-size:1.2rem;font-family:inherit;font-weight:700;background:var(--card)}
+.add-form input[type="number"]:focus{border-color:var(--amber);outline:none}
+.add-form input[type="text"],.add-form input[type="date"]{padding:10px 12px;border:2px solid var(--border);border-radius:8px;font-size:0.95rem;font-family:inherit;background:var(--card)}
+.add-form .type-btns{display:flex;gap:4px}
+.type-btn{padding:10px 16px;border-radius:8px;border:2px solid var(--border);cursor:pointer;font-size:0.9rem;font-weight:700;font-family:inherit;background:var(--card)}
+.type-btn.income.active{background:var(--green);color:white;border-color:var(--green)}
+.type-btn.expense.active{background:var(--red);color:white;border-color:var(--red)}
+.add-btn{padding:12px 20px;background:var(--amber);color:white;border:none;border-radius:8px;font-size:1rem;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap}
+.add-btn:hover{background:var(--amber-dark)}
+.record-list-header{display:flex;justify-content:space-between;align-items:center;margin:16px 0 8px}
+.record-list-header h3{font-size:1.1rem;color:var(--text)}
+.record-card{background:var(--card);border-radius:10px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;box-shadow:var(--shadow);gap:8px;flex-wrap:wrap}
+.record-card .info{flex:1;min-width:0}
+.record-card .date-label{font-size:0.75rem;color:var(--text-secondary)}
+.record-card .note{font-size:0.9rem;color:var(--text);word-break:break-all}
+.record-card .amount{font-size:1.2rem;font-weight:900}
+.record-card .amount.income{color:var(--green)}
+.record-card .amount.expense{color:var(--red)}
+.record-card .actions{display:flex;gap:4px}
+.icon-btn{background:transparent;border:1px solid var(--border);border-radius:6px;padding:6px 8px;cursor:pointer;font-size:0.85rem;font-family:inherit}
+.icon-btn:hover{background:#F3F4F6}
+.icon-btn.danger{color:var(--red);border-color:#FECACA}
+.icon-btn.danger:hover{background:var(--red-bg)}
+.chart-section{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin:16px 0}
+.chart-section h3{font-size:1rem;margin-bottom:12px;color:var(--text)}
+.bar-chart{display:flex;align-items:flex-end;gap:4px;height:160px;padding:0 4px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end}
+.income-bar,.expense-bar{width:100%;max-width:36px;border-radius:4px 4px 0 0;transition:height 0.3s ease;margin:0 auto}
+.income-bar{background:var(--green)}
+.expense-bar{background:var(--red);margin-top:2px}
+.bar-label{font-size:0.65rem;color:var(--text-secondary);margin-top:4px;text-align:center;white-space:nowrap}
+.toolbar{display:flex;gap:8px;margin:16px 0;justify-content:center}
+.toolbar-btn{padding:10px 16px;background:var(--card);border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:0.85rem;font-family:inherit;font-weight:500;box-shadow:var(--shadow)}
+.toolbar-btn:hover{background:#F9FAFB;border-color:var(--amber)}
+.toolbar-btn.danger{color:var(--red)}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:100;padding:16px}
+.modal{background:var(--card);border-radius:var(--radius);padding:20px;width:100%;max-width:400px;box-shadow:0 10px 15px -3px rgba(0,0,0,0.1)}
+.modal h3{margin-bottom:12px}
+.modal input,.modal select{width:100%;padding:10px;margin-bottom:8px;border:2px solid var(--border);border-radius:8px;font-family:inherit;font-size:0.95rem}
+.modal .btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.modal button{padding:10px 20px;border-radius:8px;border:none;font-family:inherit;font-weight:700;cursor:pointer}
+.modal .save-btn{background:var(--amber);color:white}
+.modal .cancel-btn{background:#E5E7EB;color:var(--text)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1F2937;color:white;padding:10px 20px;border-radius:20px;font-size:0.85rem;z-index:200;opacity:0;transition:opacity 0.3s;font-family:inherit}
+.toast.show{opacity:1}
+.hidden{display:none !important}
+@media(max-width:400px){.stats-row{grid-template-columns:1fr 1fr 1fr;gap:4px}.stat-card{padding:10px 6px}.stat-card .value{font-size:1.3rem}.record-card{flex-direction:column;align-items:flex-start}.add-form .form-row{flex-direction:column}.add-form input[type="number"]{width:100%}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header"><h1>💰 SalesLog</h1><div class="tagline">今天收了多少，一眼就知</div></div>
+  <div id="lockScreen" class="lock-screen hidden">
+    <div class="lock-icon">🔐</div>
+    <input type="password" id="pwInput" placeholder="輸入管理密碼" maxlength="64">
+    <button onclick="unlock()">解鎖</button>
+    <div class="error" id="lockError"></div>
+  </div>
+  <div id="setupScreen" class="setup-screen hidden">
+    <h2>初次設定</h2>
+    <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:16px;">設定一組管理密碼來保護資料</p>
+    <input type="password" id="setupPw" placeholder="設定密碼（至少4碼）" maxlength="64">
+    <button onclick="setupPassword()">開始使用</button>
+  </div>
+  <div id="mainApp" class="hidden">
+    <div class="period-tabs">
+      <button class="period-tab active" onclick="switchPeriod('day')">今日</button>
+      <button class="period-tab" onclick="switchPeriod('week')">本週</button>
+      <button class="period-tab" onclick="switchPeriod('month')">本月</button>
+    </div>
+    <div class="stats-row">
+      <div class="stat-card income"><div class="label">營收</div><div class="value" id="statIncome">$0</div></div>
+      <div class="stat-card expense"><div class="label">支出</div><div class="value" id="statExpense">$0</div></div>
+      <div class="stat-card net"><div class="label">淨利</div><div class="value" id="statNet">$0</div></div>
+    </div>
+    <div class="chart-section">
+      <h3>📊 近7天營收趨勢</h3>
+      <div class="bar-chart" id="barChart"></div>
+    </div>
+    <div class="add-form">
+      <div class="form-row">
+        <input type="date" id="recordDate">
+        <div class="type-btns">
+          <button class="type-btn income active" id="typeIncome" onclick="setType('income')">💰 收入</button>
+          <button class="type-btn expense" id="typeExpense" onclick="setType('expense')">💸 支出</button>
+        </div>
+      </div>
+      <div class="form-row" style="margin-top:8px;">
+        <input type="number" id="recordAmount" placeholder="金額" min="1" step="1">
+        <input type="text" id="recordNote" placeholder="備註（例：foodpanda/現金）" style="flex:2;min-width:120px;">
+        <button class="add-btn" onclick="addRecord()">＋ 記帳</button>
+      </div>
+    </div>
+    <div class="record-list-header"><h3>📋 記錄</h3><span style="font-size:0.8rem;color:var(--text-secondary);" id="recordCount">0 筆</span></div>
+    <div id="recordList"></div>
+    <div class="toolbar">
+      <button class="toolbar-btn" onclick="exportMonthCSV()">📥 匯出本月CSV</button>
+      <button class="toolbar-btn danger" onclick="logout()">🔒 鎖定</button>
+    </div>
+  </div>
+</div>
+<div id="editModal" class="modal-overlay hidden">
+  <div class="modal">
+    <h3>編輯記錄</h3>
+    <input type="date" id="editDate">
+    <input type="number" id="editAmount" placeholder="金額" min="1" step="1">
+    <input type="text" id="editNote" placeholder="備註">
+    <select id="editType"><option value="income">💰 收入</option><option value="expense">💸 支出</option></select>
+    <div class="btn-row"><button class="cancel-btn" onclick="closeEdit()">取消</button><button class="save-btn" onclick="saveEdit()">儲存</button></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+const STORAGE_KEY='saleslog_data';let records=[];let settings={admin_password:'',currency:'TWD'};let currentPeriod='day';let currentType='income';let editingId=null;let unlocked=false;
+function genUUID(){return'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&0x3|0x8)).toString(16)});}
+function todayStr(){return new Date().toISOString().slice(0,10);}
+function nowISO(){return new Date().toISOString();}
+function fmt(n){return Number(n).toLocaleString('zh-TW');}
+function save(){localStorage.setItem(STORAGE_KEY,JSON.stringify({records,settings}));}
+function load(){const raw=localStorage.getItem(STORAGE_KEY);if(raw){const d=JSON.parse(raw);records=d.records||[];settings=d.settings||{admin_password:'',currency:'TWD'};}}
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._timeout);t._timeout=setTimeout(()=>t.classList.remove('show'),2000);}
+function getPeriodRange(){const now=new Date();const today=now.toISOString().slice(0,10);if(currentPeriod==='day')return{start:today,end:today};if(currentPeriod==='month'){return{start:now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01',end:today};}const day=now.getDay();const mondayOffset=day===0?6:day-1;const monday=new Date(now);monday.setDate(now.getDate()-mondayOffset);return{start:monday.toISOString().slice(0,10),end:today};}
+function setType(t){currentType=t;document.getElementById('typeIncome').classList.toggle('active',t==='income');document.getElementById('typeExpense').classList.toggle('active',t==='expense');}
+function switchPeriod(p){currentPeriod=p;document.querySelectorAll('.period-tab').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.period-tab')[p==='day'?0:p==='week'?1:2].classList.add('active');renderAll();}
+function renderAll(){renderStats();renderChart();renderList();}
+function renderStats(){const filtered=records.filter(r=>{const{start,end}=getPeriodRange();return r.date>=start&&r.date<=end;});const income=filtered.filter(r=>r.type==='income').reduce((s,r)=>s+r.amount,0);const expense=filtered.filter(r=>r.type==='expense').reduce((s,r)=>s+r.amount,0);const net=income-expense;document.getElementById('statIncome').textContent='$'+fmt(income);document.getElementById('statExpense').textContent='$'+fmt(expense);document.getElementById('statNet').textContent='$'+fmt(net);document.getElementById('statNet').style.color=net>=0?'var(--amber-dark)':'var(--red)';}
+function renderChart(){const container=document.getElementById('barChart');const today=new Date();const days=[];for(let i=6;i>=0;i--){const d=new Date(today);d.setDate(today.getDate()-i);days.push(d.toISOString().slice(0,10));}let maxVal=0;days.forEach(date=>{const dayRecords=records.filter(r=>r.date===date);const total=dayRecords.reduce((s,r)=>s+(r.type==='income'?r.amount:0),0);if(total>maxVal)maxVal=total;});if(maxVal===0)maxVal=100;const labels=days.map(d=>{const date=new Date(d+'T00:00:00');const dayNames=['日','一','二','三','四','五','六'];return`${date.getMonth()+1}/${date.getDate()} (${dayNames[date.getDay()]})`;});container.innerHTML=days.map((date,i)=>{const dayRecords=records.filter(r=>r.date===date);const income=dayRecords.filter(r=>r.type==='income').reduce((s,r)=>s+r.amount,0);const expense=dayRecords.filter(r=>r.type==='expense').reduce((s,r)=>s+r.amount,0);const incHeight=Math.max((income/maxVal)*150,income>0?4:0);const expHeight=Math.max((expense/maxVal)*150,expense>0?4:0);const tooltip=`收入:$${fmt(income)}  支出:$${fmt(expense)}`;return`<div class="bar-col" title="${tooltip}"><div style="display:flex;flex-direction:column;align-items:center;width:100%;">${income>0?`<div class="income-bar" style="height:${incHeight}px;"></div>`:''}${expense>0?`<div class="expense-bar" style="height:${expHeight}px;"></div>`:''}</div><span class="bar-label">${labels[i]}</span></div>`;}).join('');}
+function renderList(){const{start,end}=getPeriodRange();const filtered=records.filter(r=>r.date>=start&&r.date<=end).sort((a,b)=>{if(a.date!==b.date)return b.date.localeCompare(a.date);return b.created_at.localeCompare(a.created_at);});document.getElementById('recordCount').textContent=filtered.length+' 筆';if(filtered.length===0){document.getElementById('recordList').innerHTML='<div style="text-align:center;color:var(--text-secondary);padding:24px;">尚無記錄，開始記帳吧 ✍️</div>';return;}document.getElementById('recordList').innerHTML=filtered.map(r=>`<div class="record-card"><div class="info"><div class="date-label">${r.date}</div><div class="note">${escapeHtml(r.note||'—')}</div></div><div class="amount ${r.type}">${r.type==='income'?'+':'-'}$${fmt(r.amount)}</div><div class="actions"><button class="icon-btn" onclick="openEdit('${r.id}')">✏️</button><button class="icon-btn danger" onclick="deleteRecord('${r.id}')">🗑</button></div></div>`).join('');}
+function escapeHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function addRecord(){const dateEl=document.getElementById('recordDate');const amountEl=document.getElementById('recordAmount');const noteEl=document.getElementById('recordNote');const date=dateEl.value||todayStr();const amount=parseInt(amountEl.value,10);if(!amount||amount<=0){showToast('請輸入有效金額');amountEl.focus();return;}records.push({id:genUUID(),date,amount,type:currentType,note:noteEl.value.trim(),created_at:nowISO()});save();amountEl.value='';noteEl.value='';renderAll();showToast('✓ 已記帳');}
+function deleteRecord(id){if(!confirm('確定要刪除這筆記錄嗎？'))return;records=records.filter(r=>r.id!==id);save();renderAll();showToast('已刪除');}
+function openEdit(id){const r=records.find(r=>r.id===id);if(!r)return;editingId=id;document.getElementById('editDate').value=r.date;document.getElementById('editAmount').value=r.amount;document.getElementById('editNote').value=r.note||'';document.getElementById('editType').value=r.type;document.getElementById('editModal').classList.remove('hidden');}
+function closeEdit(){editingId=null;document.getElementById('editModal').classList.add('hidden');}
+function saveEdit(){if(!editingId)return;const r=records.find(r=>r.id===editingId);if(!r)return;const amount=parseInt(document.getElementById('editAmount').value,10);if(!amount||amount<=0){showToast('請輸入有效金額');return;}r.date=document.getElementById('editDate').value||r.date;r.amount=amount;r.note=document.getElementById('editNote').value.trim();r.type=document.getElementById('editType').value;save();closeEdit();renderAll();showToast('已更新');}
+function exportMonthCSV(){const now=new Date();const prefix=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');const monthRecords=records.filter(r=>r.date.startsWith(prefix)).sort((a,b)=>a.date.localeCompare(b.date));if(monthRecords.length===0){showToast('本月尚無記錄');return;}let csv='\uFEFF年月,日期,金額,收支類型,備註\n';monthRecords.forEach(r=>{const typeLabel=r.type==='income'?'收入':'支出';csv+=`${r.date.slice(0,7)},${r.date},${r.amount},${typeLabel},"${(r.note||'').replace(/"/g,'""')}"\n`;});const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`saleslog_${prefix}.csv`;a.click();URL.revokeObjectURL(url);showToast('CSV 已下載');}
+function showSetup(){document.getElementById('lockScreen').classList.add('hidden');document.getElementById('setupScreen').classList.remove('hidden');document.getElementById('mainApp').classList.add('hidden');}
+function showLock(){document.getElementById('lockScreen').classList.remove('hidden');document.getElementById('setupScreen').classList.add('hidden');document.getElementById('mainApp').classList.add('hidden');document.getElementById('pwInput').value='';document.getElementById('lockError').textContent='';unlocked=false;}
+function showMain(){document.getElementById('lockScreen').classList.add('hidden');document.getElementById('setupScreen').classList.add('hidden');document.getElementById('mainApp').classList.remove('hidden');unlocked=true;renderAll();}
+function setupPassword(){const pw=document.getElementById('setupPw').value;if(pw.length<4){showToast('密碼至少需要 4 個字元');return;}const salt=dcodeIO.bcrypt.genSaltSync(10);const hash=dcodeIO.bcrypt.hashSync(pw,salt);settings.admin_password=hash;save();showMain();showToast('設定完成！');}
+function unlock(){const pw=document.getElementById('pwInput').value;const hash=settings.admin_password;if(!hash){showSetup();return;}if(dcodeIO.bcrypt.compareSync(pw,hash)){showMain();}else{document.getElementById('lockError').textContent='密碼錯誤，請再試一次';document.getElementById('pwInput').value='';document.getElementById('pwInput').focus();}}
+function logout(){unlocked=false;showLock();}
+function init(){load();document.getElementById('recordDate').value=todayStr();setType('income');if(!settings.admin_password){showSetup();}else{showLock();}}
+document.addEventListener('keydown',e=>{if(e.key==='Enter'){if(!unlocked&&!document.getElementById('lockScreen').classList.contains('hidden')){unlock();}}if(e.key==='Escape'){closeEdit();}});
+init();
+</script>
+</body>
+</html>
